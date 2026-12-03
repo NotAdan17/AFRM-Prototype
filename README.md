@@ -1,160 +1,163 @@
-
 # Aircraft Fuel and Range Management (AFRM)
 
-## Project Overview
+## Overview
 
-AFRM is a Python-based prototype designed to demonstrate
-aircraft fuel-management and flight-planning calculations.
+AFRM is a Python-based prototype that calculates aircraft fuel consumption, remaining fuel, theoretical endurance and range using simulated flight data.
 
-The application processes simulated flight data, estimates
-fuel consumption, remaining fuel, endurance and range,
-and classifies predicted fuel status.
+The application supports single-phase and two-phase fuel consumption, input validation and fuel reserve classification.
 
-This is an educational prototype and is not intended
-for operational aviation use.
+This prototype is intended for educational purposes and is not suitable for operational aviation use.
 
 ## Development Environment
 
 - Python 3.15.0
+- Windows 11 Pro (64-bit)
+- Intel Core i7-12800H
+- 32 GB RAM
 - Visual Studio Code
 - Git and GitHub
-- Windows
-- Python virtual environment (venv)
 
-The application uses Python's standard library only.
-No external Python packages are required.
+The application uses Python's standard library only. No external dependencies are required.
 
 ## Project Structure
 
+```text
 AFRM-Prototype/
-- afrm/
-  - __init__.py
-  - fuel_model.py
-  - fuel_status.py
-  - csv_handler.py
-- data/
-  - simulated_flights.csv
-- tests/
-  - test_afrm.py
-- main.py
-- performance.py
-- README.md
-- .gitignore
+├── afrm/
+│   ├── __init__.py
+│   ├── fuel_model.py
+│   ├── fuel_status.py
+│   └── csv_handler.py
+├── data/
+│   ├── simulated_flights.csv
+│   └── phase_flights.csv
+├── tests/
+├── main.py
+├── performance.py
+├── scalability.py
+├── phase_model_investigation.py
+├── phase_performance.py
+├── README.md
+└── .gitignore
+```
 
-## Fuel Calculations
+## Fuel Model
 
-Fuel consumed = Burn rate × Flight duration
+Single-phase consumption:
 
-Remaining fuel = Initial fuel - Fuel consumed
+    Fuel consumed = Burn rate × Flight duration
 
-Total endurance = Initial fuel / Burn rate
+Two-phase consumption:
 
-Theoretical range = Total endurance × Ground speed
+    Phase 1 duration = Total duration - Phase 2 duration
 
-Fuel is measured in kilograms, duration in hours,
-ground speed in kilometres per hour and range
-in kilometres.
+    Fuel consumed = (Rate 1 × Duration 1) + (Rate 2 × Duration 2)
+
+Remaining fuel, endurance and range:
+
+    Remaining fuel = Initial fuel - Fuel consumed
+
+    Effective burn rate = Fuel consumed / Total duration
+
+    Total endurance = Initial fuel / Effective burn rate
+
+    Theoretical range = Total endurance × Ground speed
+
+For single-phase flights or zero-duration flights, the original burn rate is used.
+
+Fuel is measured in kilograms, burn rates in kg/h, duration in hours, ground speed in km/h and range in kilometres.
+
+Both optional second-phase parameters must be supplied together or omitted.
 
 ## Fuel Status Classification
 
-NORMAL:
-Remaining fuel exceeds 120% of the required reserve.
+| Status | Remaining fuel |
+|---|---|
+| NORMAL | Above 120% of required reserve |
+| CAUTION | Between 100% and 120%, inclusive |
+| CRITICAL | Below required reserve |
 
-CAUTION:
-Remaining fuel is between 100% and 120% of
-the required reserve, inclusive.
+These thresholds are illustrative simulation criteria.
 
-CRITICAL:
-Remaining fuel is below the required reserve.
+## Setup
 
-These thresholds are illustrative simulation criteria,
-not certified aviation fuel requirements.
-
-## Simulated Dataset and AI Disclosure
-
-The dataset contains 100 synthetic flights.
-
-AI assistance was used to generate the simulated
-flight parameters and varied operating scenarios.
-
-The dataset includes normal, caution, critical
-and boundary conditions.
-
-All values are synthetic and do not represent
-verified aircraft operational data.
-
-The dataset is retained in CSV format to support
-repeatable testing and inspection.
+```powershell
+git clone https://github.com/NotAdan17/AFRM-Prototype.git
+cd AFRM-Prototype
+py -3.15 -m venv .venv
+```
 
 ## Running the Application
 
-Create a virtual environment:
+Original dataset (100 simulated flights):
 
-    py -m venv .venv
+```powershell
+.\.venv\Scripts\python.exe main.py
+```
 
-Run the application:
+Extended dataset (seven two-phase flights and one single-phase flight):
 
-    .\.venv\Scripts\python.exe main.py
+```powershell
+.\.venv\Scripts\python.exe main.py --data data/phase_flights.csv
+```
+
+Successful execution returns exit code 0. Handled input or calculation failures return exit code 1 with a diagnostic message.
 
 ## Automated Testing
 
-Run all tests:
+```powershell
+.\.venv\Scripts\python.exe -m unittest discover -s tests -v
+```
 
-    .\.venv\Scripts\python.exe -m unittest discover -s tests -v
+The verification suite contains 71 automated test methods covering functional calculations, boundary conditions, input validation, numerical robustness, CSV integration, end-to-end execution and regression testing.
 
-The test suite covers fuel calculations, status
-classification, threshold boundaries, input
-validation and CSV processing.
+All 71 test methods passed during the recorded combined verification run.
 
 ## Performance Evaluation
 
-Run the benchmark:
+```powershell
+.\.venv\Scripts\python.exe performance.py
+.\.venv\Scripts\python.exe scalability.py
+.\.venv\Scripts\python.exe phase_performance.py
+```
 
-    .\.venv\Scripts\python.exe performance.py
+The original benchmark processes 100 records across 100 repetitions.
 
-The benchmark measures processing time across
-100 repetitions and reports traced Python
-memory allocations.
+The scalability and comparative phase benchmarks evaluate workloads of 100, 1000 and 10000 records using five warm-up runs and 100 timed repetitions per workload. Timing and memory measurements are performed separately.
 
-Results depend on the execution environment
-and do not directly measure energy consumption.
+Memory measurements represent traced Python allocations rather than total process memory. Results depend on hardware, interpreter version and system load.
 
-## Design Decisions
+## Function-Level Profiling
 
-Python was selected for its readability, testing
-support and suitability for rapid prototyping.
+```powershell
+.\.venv\Scripts\python.exe -c "import cProfile, pstats; from afrm.csv_handler import load_flights; from performance import process_flights; flights = load_flights('data/phase_flights.csv') * 1250; profiler = cProfile.Profile(); profiler.runcall(process_flights, flights); pstats.Stats(profiler).strip_dirs().sort_stats('cumulative').print_stats(20)"
+```
 
-The application separates data validation, fuel
-calculations, status assessment and CSV processing
-into individual modules.
+Profiles a 10000-record mixed-phase workload to identify computational hotspots. Profiled timings include instrumentation overhead.
 
-This structure supports maintainability and
-independent verification.
+## Configuration Control
 
-Using standard-library modules avoids unnecessary
-third-party dependencies.
+The original controlled baseline is preserved under Git tag `v1.0.0`.
+
+Development history and controlled changes can be inspected using:
+
+```powershell
+git log --oneline
+git --no-pager diff --stat v1.0.0 HEAD
+```
 
 ## Limitations
 
-- Constant fuel consumption is assumed.
-- Ground speed remains constant.
-- Weather, altitude and aircraft mass changes
-  are not modelled.
-- Range and endurance are theoretical estimates
-  that do not deduct reserve fuel.
-- Negative predicted remaining fuel represents
-  a modelled fuel shortfall, not physically
-  available fuel.
-- Fuel thresholds are simulation assumptions.
-- Performance measurements do not demonstrate
-  real-time or safety-critical suitability.
+- Fuel burn and ground speed remain constant within the modelled assumptions.
+- Weather, altitude and aircraft mass changes are not represented.
+- Endurance and range estimates do not deduct reserve fuel.
+- Duplicate flight identifiers are permitted.
+- Repeated validation introduces computational overhead.
+- Synthetic datasets and performance measurements do not establish operational suitability.
 
-## Future Improvements
+## Future Development
 
-Potential improvements include variable fuel
-consumption, reserve-aware range calculations,
-additional aircraft parameters and more extensive
-verification.
-
-These changes should be justified against their
-additional computational and maintenance costs.
+- Reduce redundant calculations while retaining validation safeguards.
+- Introduce reserve-aware range calculations.
+- Define numerical operating limits and performance requirements.
+- Extend the model using representative aircraft performance data.
