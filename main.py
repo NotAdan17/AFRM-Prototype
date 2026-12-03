@@ -1,4 +1,5 @@
 
+import argparse
 from pathlib import Path
 
 from afrm.csv_handler import load_flights
@@ -11,20 +12,35 @@ from afrm.fuel_status import assess_fuel_status
 
 
 def main():
-    print("Aircraft Fuel and Range Management")
-    print("----------------------------------")
 
-    data_file = (
+    default_data_file = (
         Path(__file__).resolve().parent
         / "data"
         / "simulated_flights.csv"
     )
 
+    parser = argparse.ArgumentParser(
+        description="Aircraft Fuel and Range Management"
+    )
+
+    parser.add_argument(
+        "--data",
+        type=Path,
+        default=default_data_file,
+        help="Path to the flight data CSV file"
+    )
+
+    args = parser.parse_args()
+
+    print("Aircraft Fuel and Range Management")
+    print("----------------------------------")
+
     try:
-        flights = load_flights(data_file)
+        flights = load_flights(args.data)
+
     except (OSError, ValueError) as error:
         print(f"Unable to load flight data: {error}")
-        return
+        return 1
 
     status_counts = {
         "NORMAL": 0,
@@ -33,10 +49,19 @@ def main():
     }
 
     for flight in flights:
-        fuel_used, remaining_fuel = calculate_fuel(flight)
-        endurance = calculate_endurance(flight)
-        estimated_range = calculate_range(flight)
-        status = assess_fuel_status(flight)
+
+        try:
+            fuel_used, remaining_fuel = calculate_fuel(flight)
+            endurance = calculate_endurance(flight)
+            estimated_range = calculate_range(flight)
+            status = assess_fuel_status(flight)
+
+        except (ValueError, OverflowError) as error:
+            print(
+                f"Unable to process flight "
+                f"{flight.flight_id}: {error}"
+            )
+            return 1
 
         status_counts[status] += 1
 
@@ -53,6 +78,8 @@ def main():
     print(f"Caution: {status_counts['CAUTION']}")
     print(f"Critical: {status_counts['CRITICAL']}")
 
+    return 0
+
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(main())
